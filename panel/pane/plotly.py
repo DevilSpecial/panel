@@ -142,6 +142,8 @@ class Plotly(ModelPane):
             if isinstance(value, np.ndarray):
                 array = json.pop(key)
                 data[full_path] = [array]
+            elif type(value).__name__ == "Series" and hasattr(value, "to_list"):
+                json[key] = value.to_list()
             elif isinstance(value, dict):
                 # Recurse into dictionaries:
                 Plotly._get_sources_for_trace(value, data=data, parent_path=full_path)
@@ -262,7 +264,8 @@ class Plotly(ModelPane):
 
     @staticmethod
     def _convert_trace(trace):
-        trace = dict(trace)
+        import copy
+        trace = copy.deepcopy(dict(trace))
         for key in trace:
             if not isdatetime(trace[key]):
                 continue

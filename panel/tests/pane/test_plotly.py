@@ -297,3 +297,38 @@ def test_plotly_datetime_converted_2d_array(document, comm):
             ['2023-01-01 00:02:00']
         ])
     )
+
+
+@plotly_available
+@pytest.mark.skipif(not find_spec("polars"), reason="requires polars")
+def test_plotly_polars_series_marker_multi_client(document, comm):
+    # Regression test for #8354: polars Series markers survive multiple renders.
+    import polars as pl
+    colors = pl.Series(["dodgerblue", "chartreuse"])
+    angles = pl.Series([0, 90])
+    trace = go.Scatter(
+        x=[1, 2], y=[1, 2],
+        marker={"color": colors, "angle": angles, "symbol": "arrow", "size": 12},
+        mode="markers",
+    )
+    fig = go.Figure([trace])
+    pane = Plotly(fig)
+
+    # First render
+    model1 = pane.get_root(document, comm=comm)
+    cds_first = model1.data_sources[0]
+    colors1 = cds_first.data['marker.color'][0]
+    angles1 = cds_first.data['marker.angle'][0]
+
+    # Second render (simulates second client connecting)
+    model2 = pane.get_root(document, comm=comm)
+    cds_second = model2.data_sources[0]
+    colors2 = list(cds_second.data['marker.color'][0]) if 'marker.color' in cds_second.data else model2.data[0]['marker']['color']
+    angles2 = list(cds_second.data['marker.angle'][0]) if 'marker.angle' in cds_second.data else model2.data[0]['marker']['angle']
+
+    assert list(colors1) == list(colors2) == ["dodgerblue", "chartreuse"]
+    assert list(angles1) == list(angles2) == [0, 90]
+
+    pane._cleanup(model1)
+    pane._cleanup(model2)
+
